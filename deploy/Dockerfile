@@ -69,8 +69,10 @@ RUN chmod +x ${GOATED_ROOT}/deploy/entrypoint.sh \
 ENV HOME=/root \
     PATH=${GOATED_ROOT}:${GOATED_ROOT}/workspace:${PATH}
 
-# Railway mounts the persistent volume at /data.
-VOLUME ["/data"]
+# Railway mounts the persistent volume at /data via the platform's volume
+# system. We deliberately do NOT declare a docker VOLUME here — Railway's
+# builder rejects that directive and expects the mount to be managed
+# externally via `railway volume add --mount-path /data`.
 
 ENTRYPOINT ["/app/deploy/entrypoint.sh"]
 CMD ["daemon"]
