@@ -2,8 +2,8 @@
 
 This directory contains everything needed to run
 [goated](https://github.com/Endgame-Labs/goated) on Railway with persistent
-state and a Honcho-backed long-term memory for the embedded Claude Code
-runtime.
+state. Long-term memory is whatever the upstream/strangerloops default
+provides — there is no Honcho integration in this deploy.
 
 > **Heads up.** Upstream goated is designed for a long-lived Linux VPS and
 > explicitly recommends *not* running in a container. This deployment is the
@@ -17,8 +17,9 @@ runtime.
 
 - **Runtime:** Claude Code in TUI mode, driven inside tmux by the goated daemon.
 - **Gateways:** Telegram (long-polling) and Slack (Socket Mode) running side-by-side.
-- **Memory:** the [Honcho](https://honcho.dev) Claude Code plugin mounted into
-  the Claude session via MCP, so every turn has access to long-term memory.
+- **Memory:** whatever the default goated/strangerloops setup gives you —
+  notesmd-driven Obsidian-style notes inside `workspace/self`, hourly
+  knowledge-extraction cron, etc.
 - **Agent self:** `workspace/self` is backed by your private
   `foxyblocks/kronk` repo, hourly-synced by goated's built-in
   `sync_self_to_github` cron.
@@ -32,7 +33,6 @@ Set these on the Railway service:
 | Variable                | Required | What it's for                                                                                             |
 | ----------------------- | -------- | --------------------------------------------------------------------------------------------------------- |
 | `WORKSPACE_SELF_REPO`   | yes      | Clone URL for the agent-self repo. For kronk: `https://github.com/foxyblocks/kronk.git`.                  |
-| `HONCHO_API_KEY`        | yes      | Honcho API key. The Claude Code honcho plugin reads it from the environment.                             |
 | `GIT_AUTHOR_NAME`       | rec.     | Used by the hourly self-sync cron for commits.                                                            |
 | `GIT_AUTHOR_EMAIL`      | rec.     | Same.                                                                                                     |
 | `GIT_COMMITTER_NAME`    | rec.     | Same.                                                                                                     |
@@ -129,31 +129,7 @@ Follow the OAuth URL on your laptop, paste the callback code back into the
 shell. Tokens are written to `~/.claude`, which is symlinked to
 `/data/home/.claude`, so the login survives redeploys.
 
-### 5. Install the Honcho plugin inside Claude Code
-
-Still inside `railway shell`, start Claude Code once so it can accept
-plugin commands:
-
-```sh
-claude
-```
-
-Inside the Claude TUI, run:
-
-```
-/plugin marketplace add plastic-labs/claude-honcho
-/plugin install honcho@honcho
-/honcho:setup
-```
-
-`/honcho:setup` will validate `HONCHO_API_KEY` and write the plugin config
-into `~/.claude/`, which is on the persistent volume. Exit Claude (`/exit`).
-
-> You only need to do this once. The plugin's MCP server is launched
-> automatically every time goated spawns a Claude turn, and it reads
-> `HONCHO_API_KEY` from the process environment set by Railway.
-
-### 6. Clone `workspace/self` (kronk)
+### 5. Clone `workspace/self` (kronk)
 
 The entrypoint clones `WORKSPACE_SELF_REPO` automatically on boot if
 `workspace/self/.git` doesn't exist. If the repo is private, you'll need a
@@ -165,7 +141,7 @@ gh auth login --hostname github.com --web
 git -C /data/workspace clone "$WORKSPACE_SELF_REPO" self
 ```
 
-### 7. Restart PID 1 so the daemon takes over
+### 6. Restart PID 1 so the daemon takes over
 
 ```sh
 exit                     # leave railway shell
@@ -174,8 +150,7 @@ railway redeploy         # or just kill the idle `sleep` process from inside
 
 On the next boot the entrypoint sees `/data/goated.json`, skips idle mode, and
 execs `goated daemon run`. Send a `/start` to your Telegram bot — you should
-get a round-trip response driven by a Claude Max session with Honcho memory
-available as an MCP tool.
+get a round-trip response driven by a Claude Max session.
 
 ---
 
@@ -184,30 +159,19 @@ available as an MCP tool.
 ```
 ┌──────────┐     ┌──────────────┐  paste  ┌─────────────────────────┐
 │ Telegram │───▶│ Gateway       │────────▶│ Claude Code (TUI)       │
-│  + Slack │    │ (goated daemon)│         │ running in tmux in     │
-└──────────┘    └──────────────┘  ./goat   │ the Railway container  │
-                        │         send     └───────────┬────────────┘
+│  + Slack │    │ (goated daemon)│         │ running in tmux in      │
+└──────────┘    └──────────────┘  ./goat   │ the Railway container   │
+                        │         send     └───────────┬─────────────┘
                         │                              │
-                        │                              │ MCP tool call
-                        │                              ▼
-                        │                   ┌──────────────────────┐
-                        │                   │ Honcho plugin MCP    │
-                        │                   │ server (bun runtime) │
-                        │                   └──────────┬───────────┘
-                        │                              │
-                        │                              ▼
-                        │                     api.honcho.dev
-                        │
                         │ cron: sync_self_to_github (hourly)
                         ▼
              github.com/foxyblocks/kronk
 ```
 
-- **Claude runtime memory** flows through Honcho: the plugin exposes memory
-  read/write MCP tools; the Claude session calls them organically.
 - **Agent-self files** (IDENTITY.md, MEMORY.md, SOUL.md, prompts, etc.) flow
   through the `workspace/self` git repo, committed hourly by the built-in
-  `sync_self_to_github` cron.
+  `sync_self_to_github` cron. Long-term memory comes from whatever the
+  default goated/strangerloops setup writes into those files.
 - **File-backed tokens** (Telegram, Slack, any creds saved via `goat creds`)
   live in `workspace/creds/`, which is on the volume.
 

@@ -9,10 +9,6 @@ Pre-reqs (do these on your laptop):
 cd /Users/christian/code/personal/goated
 railway link --project foxops          # already done if you've been following along
 railway service goated                  # ditto
-
-# Set the Honcho API key on the service. Do this BEFORE shelling in so the
-# honcho MCP plugin can read it from the environment when Claude spawns it.
-railway variables --set "HONCHO_API_KEY=<paste-your-honcho-key>"
 ```
 
 Then open an interactive shell in the running container:
@@ -72,25 +68,7 @@ This prints an OAuth URL. Open it on your laptop, sign in to your Max
 account, paste the resulting code back into the SSH session. Tokens land in
 `~/.claude` → `/data/home/.claude`, persisting across redeploys.
 
-### 5. Install the Honcho plugin inside Claude Code
-
-```sh
-claude
-```
-
-Inside the Claude TUI:
-
-```
-/plugin marketplace add plastic-labs/claude-honcho
-/plugin install honcho@honcho
-/honcho:setup
-```
-
-`/honcho:setup` validates `HONCHO_API_KEY` (which is on the service env from
-the pre-reqs step), writes the plugin's runtime config, and confirms the
-MCP server can reach api.honcho.dev. Type `/exit` when done.
-
-### 6. Restart the container so the daemon takes over
+### 5. Restart the container so the daemon takes over
 
 ```sh
 exit                    # leave the SSH session
@@ -100,11 +78,10 @@ railway redeploy        # from your laptop
 Watch the new logs with `railway logs` — you should see `goated daemon run`
 booting, the gateway connecting to Telegram, and the cron runner starting.
 
-### 7. Smoke test
+### 6. Smoke test
 
 Send `/start` to your Telegram bot. You should get a typed response from a
-Claude Max session inside the container, with Honcho MCP tools available
-for memory.
+Claude Max session inside the container.
 
 If anything misbehaves, `railway ssh` back in and inspect:
 
